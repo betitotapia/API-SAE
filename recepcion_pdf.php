@@ -1,141 +1,145 @@
-
 <?php
 date_default_timezone_set("America/Mexico_City");
+
+require_once "includes/auth.php";
+require_login();
+require_once "includes/api.php";
+
+$fInicio = $_GET['f_inicio'] ?? '';
+$fFinal = $_GET['f_final'] ?? '';
+$debug = isset($_GET['debug']) && $_GET['debug'] === '1';
+
+if ($fInicio === '' || $fFinal === '') {
+    http_response_code(400);
+    echo 'Selecciona fecha de inicio y fecha final.';
+    exit;
+}
+
+try {
+    $api = new SAEApi();
+    $recepcionesApi = $api->recepciones($fInicio, $fFinal);
+    $recepciones = $recepcionesApi['data'] ?? [];
+} catch (Throwable $e) {
+    http_response_code(500);
+    echo $debug ? 'Error API: ' . $e->getMessage() : 'Error al consultar recepciones.';
+    exit;
+}
+
 ob_start();
-
-include_once "conexion.php";
-
-
-$f_inicio = $_GET['f_inicio'];
-$f_final = $_GET['f_final'];
-
-$fe_inicio_inicio=date_create($f_inicio);
-$fecha_inicio=date_format($fe_inicio_inicio,'Ymd H:i:s');
-$fe_final=date_create($f_final);
-$fecha_final=date_format($fe_final,'Ymd H:i:s');
-
-echo "<script>console.log('".$fecha_inicio."')</script>";
-
-$sentencia = $base_de_datos->query("SELECT 
-REC.FECHA_DOC,REC.CVE_DOC,REC.SU_REFER,REC.STATUS,REC.CVE_OBS AS OBSERVACIONES, REC.NUM_ALMA, REC.CVE_CLPV,REC.SERIE, REC.FOLIO, 
-REC.SU_REFER, PAR_REC.CVE_DOC, PAR_REC.CVE_ART, PAR_REC.PXR, PAR_REC.CANT, ALTERNA.*,INVE01.* FROM
-[SAE800EMPRESA01].[dbo].[COMPR01] AS REC, [SAE800EMPRESA01].[dbo].[PAR_COMPR01] AS PAR_REC, 
-[SAE800EMPRESA01].[dbo].[CVES_ALTER01] AS ALTERNA, [SAE800EMPRESA01].[dbo].[INVE01] AS INVE01
-WHERE  REC.CVE_DOC = PAR_REC.CVE_DOC AND PAR_REC.CVE_ART= ALTERNA.CVE_ART AND
-ALTERNA.CVE_ART=INVE01.CVE_ART AND REC.STATUS ='E' AND REC.FECHA_DOC BETWEEN '$fecha_inicio' AND '$fecha_final'  ORDER BY REC.FECHA_DOC DESC");
-
-$productos= $sentencia->fetchAll(PDO::FETCH_OBJ);
-
-
 ?>
 <!DOCTYPE html>
 <html lang="">
-	<head>
-		<meta charset="utf-8">
-		<meta http-equiv="X-UA-Compatible" content="IE=edge">
-		<meta name="viewport" content="width=device-width, initial-scale=1">
-		<title>SUMED</title>
+<head>
+    <meta charset="utf-8">
+    <title>SUMED</title>
+    <style>
+        body {
+            font-family: DejaVu Sans, Arial, sans-serif;
+            font-size: 9px;
+            color: #1f2933;
+        }
 
-		<!-- Bootstrap CSS -->
-		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css" integrity="sha384-rbsA2VBKQhggwzxH7pPCaAqO46MgnOM80zW1RWuH61DGLwZJEdK2Kadq2F9CUG65" crossorigin="anonymous">
-		<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/css/materialize.min.css">
-		<link rel="stylesheet" href="./css/style.css"  type="text/css">
-		<link href="https://cdn.jsdelivr.net/npm/vanilla-datatables@latest/dist/vanilla-dataTables.min.css" rel="stylesheet" type="text/css">
-		<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.min.js" integrity="sha384-cuYeSxntonz0PPNlHhBs68uyIAVpIIOZZ5JqeqvYYIcEL727kskC66kF92t6Xl2V" crossorigin="anonymous"></script>
-        <script src="https://cdn.jsdelivr.net/npm/vanilla-datatables@latest/dist/vanilla-dataTables.min.js" type="text/javascript"></script>
-		<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.4/jquery.min.js" charset="utf-8"></script>
-		
-	
-		<script src="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/js/materialize.min.js"></script>
-		<!-- HTML5 Shim and Respond.js IE8 support of HTML5 elements and media queries -->
-		<!-- WARNING: Respond.js doesn't work if you view the page via file:// -->
-		<!--[if lt IE 9]>
-			<script src="https://oss.maxcdn.com/libs/html5shiv/3.7.3/html5shiv.js"></script>
-			<script src="https://oss.maxcdn.com/libs/respond.js/1.4.2/respond.min.js"></script>
-		<![endif]-->
-	</head>
-    <body>
-		<div class="header"></div>
-		<div>
-        <h1 style="font-size:20px;">Reporte de existencias de Recepciones de <?php echo $f_inicio?> a <?php echo $f_final?></h1>
-		
-		</div>
-		<table class="display" id="myTable">
-				<thead class="thead-dark">
-					<tr>
-                        <th>FECHA DE RECEPCION</th>
-                        <th>DOCUMENTO</th>
-					    <th>REFERENCIA PROVEEDOR</th>
-                        <th>PROVEDOR</th>
-                        <th>SKU</th>
-						<th>REFERENCIA</th>
-						<th>DESCRIPCION</th>
-                        <th>RECIBIDAS</th>
-                        <th>ALMACEN</th>
-						<th>OBSERVACIONES</th>
-					</tr>
-				</thead>
-				<tbody>
-					<!--
-					Atención aquí, sólo esto cambiará
-					Pd: no ignores las llaves de inicio y cierre {}
-					-->
-					<?php foreach($productos as $producto){ ?>
-						<tr>
-                            <td><?php 
-                            $date_doc=date_create($producto->FECHA_DOC);
-                            echo date_format($date_doc,"d/m/Y"); ?></td>
-                            <td><?php echo $producto->CVE_DOC ?></td>
-							<td><?php echo $producto->SU_REFER ?></td>
-                            <td><?php 
-                            $sku=$producto->CVE_ART;
-                             $sentencia = $base_de_datos->query("SELECT * FROM [SAE800EMPRESA01].[dbo].[PRVPROD01], [SAE800EMPRESA01].[dbo].[PROV01] WHERE [SAE800EMPRESA01].[dbo].[PRVPROD01].CVE_PROV = [SAE800EMPRESA01].[dbo].[PROV01].CLAVE AND [SAE800EMPRESA01].[dbo].[PRVPROD01].CVE_ART='".$sku."'");
-                            $claves= $sentencia->fetchAll(PDO::FETCH_OBJ);
-							foreach($claves as $clave){
-								echo $clave->NOMBRE;
-							}
-                            ?></td>
-							<td><?php echo $producto->CVE_ART ?></td>
-                            <td style="font-weight: 600;"><?php echo $producto->CVE_ALTER ?></td>
-                            <td><?php echo $producto->DESCR ?></td>
-                            <td><?php echo $producto->CANT ?></td>
-							<td><?php echo $producto->NUM_ALMA ?></td>
-							<td><?php
-							$objeto=$producto->OBSERVACIONES;
-								if($objeto=="" || $objeto==0){
-									echo'SIN OBSERVACIONES';
-								}else{
-							$sentencia2 = $base_de_datos->query("SELECT * FROM [SAE800EMPRESA01].[dbo].[OBS_DOCC01] WHERE [SAE800EMPRESA01].[dbo].[OBS_DOCC01].CVE_OBS='".$objeto."'");
-							$obss= $sentencia2->fetchAll(PDO::FETCH_OBJ);
-							foreach($obss as $obs );
-								echo $obs->STR_OBS;
-								}
-						   ?></td>
-							
-							<!--<td><a class="btn btn-warning" href="<?php //echo "editar.php?id=" . $producto->id?>">Editar 📝</a></td>-->
-							<!--<td><a class="btn btn-danger" href="<?php //echo "eliminar.php?id=" . $producto->id?>">Eliminar 🗑️</a></td>-->
-						</tr>
-					<?php } ?>
-				</tbody>
-			</table>
-            
-			       
-	</body>
+        h1 {
+            font-size: 16px;
+            margin: 0 0 12px;
+        }
 
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            background: #1f5a89;
+            color: #fff;
+            font-size: 8px;
+            padding: 5px;
+            text-align: left;
+        }
+
+        td {
+            border: 1px solid #d8e2ef;
+            padding: 4px;
+            vertical-align: top;
+        }
+
+        tr:nth-child(even) td {
+            background: #f4f7fb;
+        }
+    </style>
+</head>
+<body>
+    <h1>Reporte de recepciones de <?= htmlspecialchars($fInicio) ?> a <?= htmlspecialchars($fFinal) ?></h1>
+
+    <table>
+        <thead>
+            <tr>
+                <th>FECHA DE RECEPCION</th>
+                <th>DOCUMENTO</th>
+                <th>REFERENCIA PROVEEDOR</th>
+                <th>PROVEEDOR</th>
+                <th>SKU</th>
+                <th>REFERENCIA</th>
+                <th>DESCRIPCION</th>
+                <th>RECIBIDAS</th>
+                <th>ALMACEN</th>
+                <th>OBSERVACIONES</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php foreach ($recepciones as $row): ?>
+                <?php
+                $fecha = $row['FECHA_DOC'] ?? '';
+                $dateDoc = $fecha !== '' ? date_create($fecha) : false;
+                $fechaTexto = $dateDoc ? date_format($dateDoc, 'd/m/Y') : $fecha;
+                ?>
+                <tr>
+                    <td><?= htmlspecialchars($fechaTexto) ?></td>
+                    <td><?= htmlspecialchars($row['CVE_DOC'] ?? '') ?></td>
+                    <td><?= htmlspecialchars($row['SU_REFER'] ?? '') ?></td>
+                    <td><?= htmlspecialchars($row['PROVEEDOR'] ?? '') ?></td>
+                    <td><?= htmlspecialchars($row['CVE_ART'] ?? '') ?></td>
+                    <td><?= htmlspecialchars($row['CVE_ALTER'] ?? '') ?></td>
+                    <td><?= htmlspecialchars($row['DESCR'] ?? '') ?></td>
+                    <td><?= htmlspecialchars($row['CANT'] ?? '') ?></td>
+                    <td><?= htmlspecialchars($row['NUM_ALMA'] ?? '') ?></td>
+                    <td><?= htmlspecialchars($row['OBSERVACIONES'] ?? 'SIN OBSERVACIONES') ?></td>
+                </tr>
+            <?php endforeach; ?>
+        </tbody>
+    </table>
+</body>
 </html>
 <?php
-$html=ob_get_clean();
-require_once 'libreria/dompdf/autoload.inc.php';
-use Dompdf\Dompdf;
-$dompdf = new Dompdf();
-$options =$dompdf->getOptions();
-$options->set(array('isRemoteEnabled'=> true));
-$dompdf->setOptions($options);
-$dompdf->loadHtml($html);
-$dompdf->setPaper('legal','Landscape');
-//$dompdf->setPaper('A4', 'Landscape');
-$dompdf->render();
-$dompdf->stream("reporte.pdf",array("Attachment"=>false));
-exit;
+$html = ob_get_clean();
 
-?>
+try {
+    if (file_exists(__DIR__ . '/libreria/dompdf/autoload.inc.php')) {
+        require_once __DIR__ . '/libreria/dompdf/autoload.inc.php';
+    } elseif (file_exists(__DIR__ . '/vendor/autoload.php')) {
+        require_once __DIR__ . '/vendor/autoload.php';
+    } else {
+        throw new RuntimeException('No se encontro el autoload de Dompdf.');
+    }
+
+    if (!class_exists('\\Dompdf\\Dompdf')) {
+        throw new RuntimeException('La clase Dompdf no esta disponible.');
+    }
+
+    $dompdf = new \Dompdf\Dompdf();
+    $options = $dompdf->getOptions();
+    $options->set([
+        'isRemoteEnabled' => true,
+        'isHtml5ParserEnabled' => true,
+    ]);
+    $dompdf->setOptions($options);
+    $dompdf->loadHtml($html, 'UTF-8');
+    $dompdf->setPaper('legal', 'Landscape');
+    $dompdf->render();
+    $dompdf->stream("reporte_recepciones.pdf", ["Attachment" => false]);
+    exit;
+} catch (Throwable $e) {
+    http_response_code(500);
+    echo $debug ? 'Error PDF: ' . $e->getMessage() : 'Error al generar PDF.';
+    exit;
+}

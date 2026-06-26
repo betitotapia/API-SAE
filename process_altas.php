@@ -1,5 +1,7 @@
 <?php
 // process_altas.php
+require_once "includes/auth.php";
+require_admin();
 ob_start();
 header('Content-Type: application/json; charset=utf-8');
 

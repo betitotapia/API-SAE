@@ -1,5 +1,7 @@
 <?php
 // alta_productos.php
+require_once "includes/auth.php";
+require_admin();
 include_once "header.php";
 ?>
 <body>

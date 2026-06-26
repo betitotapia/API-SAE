@@ -1,4 +1,6 @@
 <?php
+require_once "includes/auth.php";
+require_admin();
 header("Content-Type: application/xls; charset=iso-8859-1");
 header("Content-Disposition: attachment; filename=proveedores.xls");
 include_once"conexion.php";

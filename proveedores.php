@@ -1,4 +1,6 @@
 <?php
+require_once "includes/auth.php";
+require_admin();
 include_once "header.php";
 include_once "conexion.php";
 $sentencia = $base_de_datos->query("SELECT * FROM   [SAE800EMPRESA02].[dbo].[PROV02] ORDER BY [SAE800EMPRESA02].[dbo].[PROV02].CLAVE ASC");
